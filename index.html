@@ -25,7 +25,7 @@
 </div></div>
 <script>
 const L=['','الركعة الأولى','الركعة الثانية','الركعة الثالثة','الركعة الرابعة'];
-const P=/سم[عي]ع?\s*(ال|ا)?ل+[هة]/;
+const P=/س[مه][عيه]?ع?\s*(ال|ا)?ل+[هة]?/g,Q=/لمن\s*حم[دذ]/g;
 const norm=t=>t.replace(/[\u064B-\u065F\u0670\u0640]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/\s+/g,' ').trim();
 let c=0,last=0,rec=null,want=false,lock=null;
 const $=id=>document.getElementById(id);
@@ -34,17 +34,25 @@ function draw(){$('n').textContent=c;$('n').className=c==0?'z':c==4?'x':'';$('l'
 function bump(k){const n=Math.max(0,Math.min(4,c+k));if(n==c)return;c=n;draw();try{navigator.vibrate&&navigator.vibrate(n==4?[200,100,200]:150)}catch(e){}}
 const S=t=>$('s').textContent=t;
 S('اضغط «ابدأ الاستماع» ثم صلِّ. كلما قلت «سمع الله لمن حمده» يزيد العدّاد.');
-function stop(){want=false;try{rec&&rec.stop()}catch(e){}try{lock&&lock.release()}catch(e){}$('mic').textContent='ابدأ الاستماع';$('mic').className='m';S('تم إيقاف الاستماع.');}
+function stop(){want=false;clearTimeout(wd);try{rec&&rec.abort()}catch(e){}try{lock&&lock.release()}catch(e){}$('mic').textContent='ابدأ الاستماع';$('mic').className='m';S('تم إيقاف الاستماع.');}
+let gen=0,wd=null;
+const cnt=t=>Math.max((t.match(P)||[]).length,(t.match(Q)||[]).length);
+function ui(on){$('mic').textContent=on?'إيقاف الاستماع':'ابدأ الاستماع';$('mic').className=on?'m on':'m'}
+function begin(){if(!want)return;const SR=window.SpeechRecognition||window.webkitSpeechRecognition;const my=++gen;let counted=0,ended=false;
+let r;try{r=new SR()}catch(e){S('تعذّر بدء الاستماع.');return}rec=r;r.lang='ar-EG';r.continuous=true;r.interimResults=true;r.maxAlternatives=5;
+const again=(d)=>{if(ended)return;ended=true;clearTimeout(wd);if(want&&my==gen)setTimeout(begin,d)};
+r.onresult=e=>{let best=0;for(let i=0;i<e.results.length;i++){const x=e.results[i];for(let a=0;a<x.length;a++){const t=norm(x[a].transcript);if(i==e.results.length-1&&a==0)$('h').textContent=t}}
+let all='';for(let i=0;i<e.results.length;i++){let m=0;const x=e.results[i];for(let a=0;a<x.length;a++)m=Math.max(m,cnt(norm(x[a].transcript)));best+=m}
+if(best>counted){const d=best-counted;counted=best;last=Date.now();for(let k=0;k<d;k++)bump(1)}
+clearTimeout(wd);wd=setTimeout(()=>{try{r.abort()}catch(e){}again(200)},12000)};
+r.onerror=e=>{if(e.error=='not-allowed'||e.error=='service-not-allowed'){want=false;ui(false);S('الميكروفون غير مسموح. اسمح له من إعدادات الموقع في Chrome، أو استخدم اللمس.');return}again(e.error=='no-speech'?100:400)};
+r.onend=()=>again(100);
+clearTimeout(wd);wd=setTimeout(()=>{try{r.abort()}catch(e){}again(200)},15000);
+try{r.start()}catch(e){again(500)}}
 function start(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 if(!SR){S('المتصفح لا يدعم التعرّف على الصوت. استخدم Chrome على الأندرويد.');return}
-want=true;rec=new SR();rec.lang='ar-EG';rec.continuous=true;rec.interimResults=true;rec.maxAlternatives=3;const seen=new Set();
-rec.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];let hit=false;
-for(let a=0;a<r.length;a++){const t=norm(r[a].transcript);if(a==0)$('h').textContent=t;if(P.test(t))hit=true}
-if(hit&&!seen.has(i)&&Date.now()-last>2500){seen.add(i);last=Date.now();bump(1)}}};
-rec.onerror=e=>{if(e.error=='not-allowed'||e.error=='service-not-allowed'){want=false;$('mic').textContent='ابدأ الاستماع';$('mic').className='m';S('الميكروفون غير مسموح. اسمح له من إعدادات الموقع في Chrome، أو استخدم اللمس.')}};
-rec.onend=()=>{if(want){seen.clear();try{rec.start()}catch(e){}}};
-try{rec.start();$('mic').textContent='إيقاف الاستماع';$('mic').className='m on';S('أسمعك الآن. قل «سمع الله» وسيزيد العدّاد.');
-navigator.wakeLock&&navigator.wakeLock.request('screen').then(l=>lock=l).catch(()=>{})}catch(e){S('تعذّر بدء الاستماع.')}}
+want=true;ui(true);S('أسمعك الآن. قل «سمع الله» وسيزيد العدّاد.');begin();
+navigator.wakeLock&&navigator.wakeLock.request('screen').then(l=>lock=l).catch(()=>{})}
 $('mic').onclick=()=>want?stop():start();$('n').onclick=$('p').onclick=()=>bump(1);$('q').onclick=()=>bump(-1);$('z').onclick=()=>{c=0;draw();$('h').textContent=''};
 document.addEventListener('visibilitychange',()=>{if(want&&!document.hidden&&navigator.wakeLock)navigator.wakeLock.request('screen').then(l=>lock=l).catch(()=>{})});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});

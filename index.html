@@ -25,7 +25,7 @@
 </div></div>
 <script>
 const L=['','الركعة الأولى','الركعة الثانية','الركعة الثالثة','الركعة الرابعة'];
-const P=/س[مه][عيه]?ع?\s*(ال|ا)?ل+[هة]?/g,Q=/لمن\s*حم[دذ]/g;
+const P=/(?:^|[^ء-ي])سم[عيه]ع?ه?\s*الله/g,Q=/(?:^|[^ء-ي])لمن\s*حم[دذ]/g;
 const norm=t=>t.replace(/[\u064B-\u065F\u0670\u0640]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/\s+/g,' ').trim();
 let c=0,last=0,rec=null,want=false,lock=null;
 const $=id=>document.getElementById(id);
@@ -33,7 +33,7 @@ function draw(){$('n').textContent=c;$('n').className=c==0?'z':c==4?'x':'';$('l'
 [...$('d').children].forEach((e,i)=>e.className=i<c?'on':'');}
 function bump(k){const n=Math.max(0,Math.min(4,c+k));if(n==c)return;c=n;draw();try{navigator.vibrate&&navigator.vibrate(n==4?[200,100,200]:150)}catch(e){}}
 const S=t=>$('s').textContent=t;
-S('اضغط «ابدأ الاستماع» ثم صلِّ. كلما قلت «سمع الله لمن حمده» يزيد العدّاد.');
+S('اضغط «ابدأ الاستماع» ثم صلِّ. كلما قلت «سمع الله لمن حمده» يزيد العدّاد. العدّ بالصوت يحتاج إنترنت، واللمس يعمل بدونه.');
 function stop(){want=false;clearTimeout(wd);try{rec&&rec.abort()}catch(e){}try{lock&&lock.release()}catch(e){}$('mic').textContent='ابدأ الاستماع';$('mic').className='m';S('تم إيقاف الاستماع.');}
 let gen=0,wd=null;
 const cnt=t=>Math.max((t.match(P)||[]).length,(t.match(Q)||[]).length);
@@ -45,7 +45,7 @@ r.onresult=e=>{let best=0;for(let i=0;i<e.results.length;i++){const x=e.results[
 let all='';for(let i=0;i<e.results.length;i++){let m=0;const x=e.results[i];for(let a=0;a<x.length;a++)m=Math.max(m,cnt(norm(x[a].transcript)));best+=m}
 if(best>counted){const d=best-counted;counted=best;last=Date.now();for(let k=0;k<d;k++)bump(1)}
 clearTimeout(wd);wd=setTimeout(()=>{try{r.abort()}catch(e){}again(200)},12000)};
-r.onerror=e=>{if(e.error=='not-allowed'||e.error=='service-not-allowed'){want=false;ui(false);S('الميكروفون غير مسموح. اسمح له من إعدادات الموقع في Chrome، أو استخدم اللمس.');return}again(e.error=='no-speech'?100:400)};
+r.onerror=e=>{if(e.error=='not-allowed'||e.error=='service-not-allowed'){want=false;ui(false);S('الميكروفون غير مسموح. اسمح له من إعدادات الموقع في Chrome، أو استخدم اللمس.');return}if(e.error=='network'){want=false;ui(false);S('لا يوجد اتصال بالإنترنت الآن. العدّ بالصوت يحتاج إنترنت؛ عدّ باللمس على الرقم أو زرار +1.');return}again(e.error=='no-speech'?100:400)};
 r.onend=()=>again(100);
 clearTimeout(wd);wd=setTimeout(()=>{try{r.abort()}catch(e){}again(200)},15000);
 try{r.start()}catch(e){again(500)}}

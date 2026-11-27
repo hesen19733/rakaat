@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0d5c4a">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg"><link rel="apple-touch-icon" href="icon.svg">
+<title>عدّاد الركعات</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;min-height:100%;background:#0d5c4a;font-family:system-ui,"Noto Naskh Arabic",Arial,sans-serif;color:#fbf3dc}
+.f{min-height:100vh;min-height:100dvh;padding:10px}
+.i{min-height:calc(100dvh - 20px);border:3px solid #d6b25e;border-radius:16px;outline:1px solid #d6b25e;outline-offset:-9px;padding:18px 14px;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;background:radial-gradient(circle at 50% 0,#14735d,#0d5c4a 70%)}
+.b{color:#e8c874;font-size:18px}h1{margin:0;font-size:28px;color:#fff;font-weight:600}
+.d{display:flex;gap:10px;direction:ltr}.d span{width:14px;height:14px;border:2px solid #d6b25e;border-radius:3px;transform:rotate(45deg)}.d span.on{background:#e8c874}
+#n{all:unset;cursor:pointer;width:100%;max-width:420px;flex:1;min-height:240px;display:flex;align-items:center;justify-content:center;font:700 min(60vw,42vh,300px)/1 Arial,sans-serif;color:#fff8e1;background:#09483a;border:3px solid #d6b25e;border-radius:24px;direction:ltr}
+#n.z{color:#3f7d6c}#n.x{color:#f3d27a;background:#063a2e}
+#l{font-size:22px;font-weight:600;color:#f3d27a;min-height:30px}
+.m{all:unset;cursor:pointer;width:100%;max-width:420px;min-height:60px;display:flex;align-items:center;justify-content:center;border-radius:30px;background:#d6b25e;color:#0b3f33;font-size:20px;font-weight:700}.m.on{background:#fbf3dc}
+#s{font-size:15px;line-height:24px;max-width:360px;min-height:48px}#h{font-size:13px;color:#b9d8cf;min-height:18px}
+.r{display:flex;gap:10px;width:100%;max-width:420px;direction:ltr}.r button{all:unset;cursor:pointer;flex:1;min-height:48px;display:flex;align-items:center;justify-content:center;border:1.5px solid #d6b25e;border-radius:12px;font-size:17px;font-weight:600}
+</style></head><body><div class="f"><div class="i">
+<div class="b">بسم الله الرحمن الرحيم</div><h1>عدّاد الركعات</h1>
+<div class="d" id="d"><span></span><span></span><span></span><span></span></div>
+<button id="n" class="z" aria-label="العداد">0</button><div id="l" aria-live="polite">لم تبدأ بعد</div>
+<button class="m" id="mic">ابدأ الاستماع</button><div id="s" role="status"></div><div id="h"></div>
+<div class="r"><button id="p">+1</button><button id="q">-1</button><button id="z">من الأول</button></div>
+</div></div>
+<script>
+const L=['','الركعة الأولى','الركعة الثانية','الركعة الثالثة','الركعة الرابعة'];
+const P=/سم[عي]ع?\s*(ال|ا)?ل+[هة]/;
+const norm=t=>t.replace(/[\u064B-\u065F\u0670\u0640]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/\s+/g,' ').trim();
+let c=0,last=0,rec=null,want=false,lock=null;
+const $=id=>document.getElementById(id);
+function draw(){$('n').textContent=c;$('n').className=c==0?'z':c==4?'x':'';$('l').textContent=c?L[c]:'لم تبدأ بعد';
+[...$('d').children].forEach((e,i)=>e.className=i<c?'on':'');}
+function bump(k){const n=Math.max(0,Math.min(4,c+k));if(n==c)return;c=n;draw();try{navigator.vibrate&&navigator.vibrate(n==4?[200,100,200]:150)}catch(e){}}
+const S=t=>$('s').textContent=t;
+S('اضغط «ابدأ الاستماع» ثم صلِّ. كلما قلت «سمع الله لمن حمده» يزيد العدّاد.');
+function stop(){want=false;try{rec&&rec.stop()}catch(e){}try{lock&&lock.release()}catch(e){}$('mic').textContent='ابدأ الاستماع';$('mic').className='m';S('تم إيقاف الاستماع.');}
+function start(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+if(!SR){S('المتصفح لا يدعم التعرّف على الصوت. استخدم Chrome على الأندرويد.');return}
+want=true;rec=new SR();rec.lang='ar-EG';rec.continuous=true;rec.interimResults=true;rec.maxAlternatives=3;const seen=new Set();
+rec.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];let hit=false;
+for(let a=0;a<r.length;a++){const t=norm(r[a].transcript);if(a==0)$('h').textContent=t;if(P.test(t))hit=true}
+if(hit&&!seen.has(i)&&Date.now()-last>2500){seen.add(i);last=Date.now();bump(1)}}};
+rec.onerror=e=>{if(e.error=='not-allowed'||e.error=='service-not-allowed'){want=false;$('mic').textContent='ابدأ الاستماع';$('mic').className='m';S('الميكروفون غير مسموح. اسمح له من إعدادات الموقع في Chrome، أو استخدم اللمس.')}};
+rec.onend=()=>{if(want){seen.clear();try{rec.start()}catch(e){}}};
+try{rec.start();$('mic').textContent='إيقاف الاستماع';$('mic').className='m on';S('أسمعك الآن. قل «سمع الله» وسيزيد العدّاد.');
+navigator.wakeLock&&navigator.wakeLock.request('screen').then(l=>lock=l).catch(()=>{})}catch(e){S('تعذّر بدء الاستماع.')}}
+$('mic').onclick=()=>want?stop():start();$('n').onclick=$('p').onclick=()=>bump(1);$('q').onclick=()=>bump(-1);$('z').onclick=()=>{c=0;draw();$('h').textContent=''};
+document.addEventListener('visibilitychange',()=>{if(want&&!document.hidden&&navigator.wakeLock)navigator.wakeLock.request('screen').then(l=>lock=l).catch(()=>{})});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+draw();
+</script></body></html>
